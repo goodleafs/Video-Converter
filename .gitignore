@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+venv/
+.venv/
+.env
+
+# Node
+node_modules/
+dist/
+
+# Database
+*.db
+*.sqlite
+
+# Uploads & temp
+backend/uploads/*
+backend/temp/*
+!backend/uploads/.gitkeep
+!backend/temp/.gitkeep
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db

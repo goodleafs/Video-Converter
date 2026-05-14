@@ -1,0 +1,110 @@
+version: '3.8'
+
+services:
+  # FastAPI后端服务
+  backend:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DEBUG=True
+      - SECRET_KEY=${SECRET_KEY:-your-secret-key}
+      - DATABASE_URL=sqlite:///app/data/app.db
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=minioadmin
+      - MINIO_SECRET_KEY=minioadmin
+      - MINIO_BUCKET_NAME=videos
+      - MINIO_USE_SSL=False
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - UPLOAD_CHUNK_SIZE=5242880
+      - MAX_UPLOAD_SIZE=10737418240
+      - FFMPEG_PATH=ffmpeg
+      - FFPROBE_PATH=ffprobe
+    volumes:
+      - ./backend/data:/app/data
+      - ./backend/uploads:/app/uploads
+      - ./backend/temp:/app/temp
+    depends_on:
+      - redis
+      - minio
+    networks:
+      - video-converter-network
+    restart: unless-stopped
+
+  # Celery Worker
+  worker:
+    build: ./backend
+    command: celery -A app.celery_worker.celery_app worker --loglevel=info
+    environment:
+      - DEBUG=True
+      - SECRET_KEY=${SECRET_KEY:-your-secret-key}
+      - DATABASE_URL=sqlite:///app/data/app.db
+      - MINIO_ENDPOINT=minio:9000
+      - MINIO_ACCESS_KEY=minioadmin
+      - MINIO_SECRET_KEY=minioadmin
+      - MINIO_BUCKET_NAME=videos
+      - MINIO_USE_SSL=False
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - FFMPEG_PATH=ffmpeg
+      - FFPROBE_PATH=ffprobe
+    volumes:
+      - ./backend/data:/app/data
+      - ./backend/uploads:/app/uploads
+      - ./backend/temp:/app/temp
+    depends_on:
+      - redis
+      - minio
+    networks:
+      - video-converter-network
+    restart: unless-stopped
+
+  # MinIO对象存储
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    networks:
+      - video-converter-network
+    restart: unless-stopped
+
+  # Redis消息队列
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - video-converter-network
+    restart: unless-stopped
+
+  # 可选：Celery Flower（任务监控）
+  flower:
+    image: mher/flower:latest
+    ports:
+      - "5555:5555"
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - FLOWER_PORT=5555
+    depends_on:
+      - redis
+    networks:
+      - video-converter-network
+    restart: unless-stopped
+
+volumes:
+  minio_data:
+  redis_data:
+
+networks:
+  video-converter-network:
+    driver: bridge
