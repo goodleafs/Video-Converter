@@ -1,5 +1,5 @@
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { configApi } from '@/api/config'
 
@@ -71,6 +71,30 @@ const buildRedisUrl = (url, password) => {
   } catch (e) {
     return url
   }
+}
+
+// 数据库配置引导
+const activeDbType = ref('sqlite')
+
+const dbExamples = [
+  { type: 'sqlite', label: 'SQLite', url: 'sqlite:///./data/app.db', tag: 'info' },
+  { type: 'mysql', label: 'MySQL', url: 'mysql://用户名:密码@127.0.0.1:3306/videoconverter', tag: 'warning' },
+  { type: 'mysql', label: 'MySQL(远程)', url: 'mysql://用户名:密码@192.168.1.100:3306/videoconverter', tag: 'warning' },
+  { type: 'postgresql', label: 'PostgreSQL', url: 'postgresql://用户名:密码@127.0.0.1:5432/videoconverter', tag: 'danger' },
+  { type: 'postgresql', label: 'PostgreSQL(远程)', url: 'postgresql://用户名:密码@192.168.1.100:5432/videoconverter', tag: 'danger' },
+]
+
+const dbPlaceholder = computed(() => {
+  const map = { sqlite: 'sqlite:///./data/app.db', mysql: 'mysql://user:pass@host:3306/dbname', postgresql: 'postgresql://user:pass@host:5432/dbname' }
+  return map[activeDbType.value] || 'sqlite:///./data/app.db'
+})
+
+const isDbType = (type) => activeDbType.value === type
+
+const setDbExample = (type) => {
+  activeDbType.value = type
+  const found = dbExamples.find(e => e.type === type)
+  if (found) config.database.url = found.url
 }
 
 // 连接测试结果
@@ -249,15 +273,69 @@ onMounted(() => {
             show-icon
             style="margin-bottom: 20px;"
           >
-            <p>配置系统使用的数据库连接信息。</p>
-            <p>支持 SQLite（开发环境）和 MySQL/PostgreSQL（生产环境）。</p>
-            <p>修改后需要重启后端服务才能生效。</p>
+            <p>配置系统使用的数据库连接信息，修改后需要重启后端服务才能生效。</p>
           </el-alert>
+
+          <!-- 数据库类型说明卡片 -->
+          <el-row :gutter="16" style="margin-bottom: 20px;">
+            <el-col :span="8">
+              <el-card shadow="hover" class="db-card" :class="isDbType('sqlite') ? 'db-card-active' : ''" @click="setDbExample('sqlite')">
+                <div class="db-card-header">
+                  <el-icon :size="28" color="#909399"><Coffee /></el-icon>
+                  <span class="db-card-title">SQLite</span>
+                  <el-tag size="small" type="info">开发环境</el-tag>
+                </div>
+                <p class="db-card-desc">零配置，数据存储在本地文件。无需额外安装数据库服务。</p>
+                <el-tag size="small" type="success" style="margin-top: 6px;">系统默认</el-tag>
+              </el-card>
+            </el-col>
+            <el-col :span="8">
+              <el-card shadow="hover" class="db-card" :class="isDbType('mysql') ? 'db-card-active' : ''" @click="setDbExample('mysql')">
+                <div class="db-card-header">
+                  <el-icon :size="28" color="#E6A23C"><Coin /></el-icon>
+                  <span class="db-card-title">MySQL</span>
+                  <el-tag size="small" type="warning">生产环境</el-tag>
+                </div>
+                <p class="db-card-desc">广泛使用的关系型数据库，性能稳定，适合生产部署。</p>
+                <p class="db-card-hint">需要先安装 MySQL 服务并创建数据库</p>
+              </el-card>
+            </el-col>
+            <el-col :span="8">
+              <el-card shadow="hover" class="db-card" :class="isDbType('postgresql') ? 'db-card-active' : ''" @click="setDbExample('postgresql')">
+                <div class="db-card-header">
+                  <el-icon :size="28" color="#409EFF"><DataAnalysis /></el-icon>
+                  <span class="db-card-title">PostgreSQL</span>
+                  <el-tag size="small" type="danger">生产环境</el-tag>
+                </div>
+                <p class="db-card-desc">功能强大的开源关系型数据库，支持高级查询和数据完整性。</p>
+                <p class="db-card-hint">需要先安装 PostgreSQL 服务并创建数据库</p>
+              </el-card>
+            </el-col>
+          </el-row>
+
           <el-form :model="config.database" label-width="150px">
             <el-form-item label="数据库URL">
-              <el-input v-model="config.database.url" placeholder="sqlite:///./data/app.db 或 mysql://user:pass@host/db" />
+              <el-input
+                v-model="config.database.url"
+                :placeholder="dbPlaceholder"
+              />
             </el-form-item>
-            
+
+            <el-form-item label="URL 格式参考">
+              <div class="db-url-examples">
+                <div
+                  v-for="ex in dbExamples"
+                  :key="ex.label"
+                  class="db-url-item"
+                  :class="{ 'db-url-item-active': ex.type === activeDbType }"
+                  @click="config.database.url = ex.url"
+                >
+                  <el-tag :type="ex.tag" size="small" style="flex-shrink: 0;">{{ ex.label }}</el-tag>
+                  <code class="db-url-code">{{ ex.url }}</code>
+                </div>
+              </div>
+            </el-form-item>
+
             <el-form-item>
               <el-button type="primary" :loading="saving" @click="saveConfig('database')">保存</el-button>
             </el-form-item>
@@ -487,5 +565,83 @@ onMounted(() => {
 .el-alert p {
   margin: 4px 0;
   line-height: 1.5;
+}
+
+/* 数据库配置卡片 */
+.db-card {
+  cursor: pointer;
+  transition: all 0.2s;
+  border: 2px solid transparent;
+}
+
+.db-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.db-card-active {
+  border-color: #409EFF;
+  background-color: #ecf5ff;
+}
+
+.db-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.db-card-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: #303133;
+  flex: 1;
+}
+
+.db-card-desc {
+  margin: 0;
+  font-size: 13px;
+  color: #606266;
+  line-height: 1.5;
+}
+
+.db-card-hint {
+  margin: 6px 0 0 0;
+  font-size: 12px;
+  color: #909399;
+}
+
+/* URL 格式参考列表 */
+.db-url-examples {
+  width: 100%;
+}
+
+.db-url-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  margin-bottom: 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s;
+  border: 1px solid #e4e7ed;
+}
+
+.db-url-item:hover {
+  background-color: #f5f7fa;
+  border-color: #c0c4cc;
+}
+
+.db-url-item-active {
+  background-color: #ecf5ff;
+  border-color: #409EFF;
+}
+
+.db-url-code {
+  font-size: 13px;
+  color: #606266;
+  user-select: all;
+  word-break: break-all;
 }
 </style>
