@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>API Test</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <h1>API 测试页面</h1>
+    <div id="result"></div>
+    
+    <script>
+        const resultDiv = document.getElementById('result');
+        
+        // 配置 axios - 使用代理路径
+        const api = axios.create({
+            baseURL: '/api/v1',  // 使用代理，不要写死localhost:8000
+            timeout: 30000,
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+        
+        // 从 localStorage 或 cookie 获取 token
+        const token = localStorage.getItem('token') || '';
+        if (token) {
+            api.defaults.headers.Authorization = `Bearer ${token}`;
+        }
+        
+        async function testAPI() {
+            resultDiv.innerHTML += '<h2>测试 1: 获取视频列表</h2>';
+            try {
+                const response = await api.get('/videos?page=1&page_size=5');
+                resultDiv.innerHTML += '<p style="color: green;">✓ 视频列表获取成功</p>';
+                resultDiv.innerHTML += '<pre>' + JSON.stringify(response.data, null, 2) + '</pre>';
+            } catch (error) {
+                resultDiv.innerHTML += '<p style="color: red;">✗ 视频列表获取失败: ' + error.message + '</p>';
+            }
+            
+            resultDiv.innerHTML += '<h2>测试 2: 获取任务列表</h2>';
+            try {
+                const response = await api.get('/tasks');
+                resultDiv.innerHTML += '<p style="color: green;">✓ 任务列表获取成功</p>';
+                resultDiv.innerHTML += '<pre>' + JSON.stringify(response.data, null, 2) + '</pre>';
+            } catch (error) {
+                resultDiv.innerHTML += '<p style="color: red;">✗ 任务列表获取失败: ' + error.message + '</p>';
+            }
+            
+            resultDiv.innerHTML += '<h2>测试 3: 创建转码任务 (需要视频ID)</h2>';
+            resultDiv.innerHTML += '<p>在控制台输入: testCreateTask(视频ID)</p>';
+        }
+        
+        // 全局函数，用于测试创建任务
+        window.testCreateTask = async function(videoId) {
+            resultDiv.innerHTML += '<h2>测试 3: 创建转码任务 (视频ID: ' + videoId + ')</h2>';
+            try {
+                const response = await api.post('/tasks/convert', {
+                    video_id: parseInt(videoId),
+                    output_format: 'mp4',
+                    resolution: '720p'
+                });
+                resultDiv.innerHTML += '<p style="color: green;">✓ 转码任务创建成功</p>';
+                resultDiv.innerHTML += '<pre>' + JSON.stringify(response.data, null, 2) + '</pre>';
+            } catch (error) {
+                resultDiv.innerHTML += '<p style="color: red;">✗ 转码任务创建失败: ' + error.message + '</p>';
+                if (error.response) {
+                    resultDiv.innerHTML += '<pre>' + JSON.stringify(error.response.data, null, 2) + '</pre>';
+                }
+            }
+        };
+        
+        // 页面加载后自动测试
+        window.onload = testAPI;
+    </script>
+    
+    <h2>使用说明：</h2>
+    <ol>
+        <li>先确保后端服务运行在 http://localhost:8000</li>
+        <li>查看上面的测试结果</li>
+        <li>从视频列表中获取一个视频ID</li>
+        <li>在浏览器控制台中输入: testCreateTask(视频ID)</li>
+        <li>例如: testCreateTask(1)</li>
+    </ol>
+</body>
+</html>

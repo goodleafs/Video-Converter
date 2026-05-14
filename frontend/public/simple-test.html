@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Video Converter - 简单测试</title>
+    <meta charset="utf-8">
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; max-width: 800px; margin: 0 auto; }
+        .section { border: 1px solid #ccc; padding: 15px; margin: 10px 0; border-radius: 5px; }
+        .error { color: red; }
+        .success { color: green; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        input { padding: 8px; margin: 5px; width: 200px; }
+        pre { background: #f5f5f5; padding: 10px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>Video Converter - API 测试</h1>
+    
+    <div class="section">
+        <h2>1. 登录</h2>
+        <input type="text" id="username" placeholder="用户名" value="testuser">
+        <input type="password" id="password" placeholder="密码" value="testpassword123">
+        <button onclick="login()">登录</button>
+        <div id="loginResult"></div>
+    </div>
+    
+    <div class="section">
+        <h2>2. 获取视频列表</h2>
+        <button onclick="getVideos()">获取视频列表</button>
+        <div id="videosResult"></div>
+    </div>
+    
+    <div class="section">
+        <h2>3. 创建转码任务</h2>
+        <input type="number" id="videoId" placeholder="视频ID">
+        <button onclick="createTask()">创建转码任务</button>
+        <div id="taskResult"></div>
+    </div>
+    
+    <div class="section">
+        <h2>当前 Token</h2>
+        <pre id="currentToken">未登录</pre>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api/v1';
+        let token = localStorage.getItem('token') || '';
+        
+        // 页面加载时显示token
+        if (token) {
+            document.getElementById('currentToken').textContent = token.substring(0, 50) + '...';
+        }
+        
+        async function login() {
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            const resultDiv = document.getElementById('loginResult');
+            
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    token = data.access_token;
+                    localStorage.setItem('token', token);
+                    resultDiv.innerHTML = `<p class="success">登录成功！</p>`;
+                    document.getElementById('currentToken').textContent = token.substring(0, 50) + '...';
+                } else {
+                    resultDiv.innerHTML = `<p class="error">登录失败: ${data.detail}</p>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p class="error">请求失败: ${error.message}</p>`;
+            }
+        }
+        
+        async function getVideos() {
+            const resultDiv = document.getElementById('videosResult');
+            
+            if (!token) {
+                resultDiv.innerHTML = `<p class="error">请先登录</p>`;
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/videos?page=1&page_size=5`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <p class="success">获取成功！共 ${data.total} 个视频</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                    // 自动填充第一个视频ID
+                    if (data.items && data.items.length > 0) {
+                        document.getElementById('videoId').value = data.items[0].id;
+                    }
+                } else {
+                    resultDiv.innerHTML = `<p class="error">获取失败: ${data.detail}</p>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p class="error">请求失败: ${error.message}</p>`;
+            }
+        }
+        
+        async function createTask() {
+            const videoId = document.getElementById('videoId').value;
+            const resultDiv = document.getElementById('taskResult');
+            
+            if (!token) {
+                resultDiv.innerHTML = `<p class="error">请先登录</p>`;
+                return;
+            }
+            
+            if (!videoId) {
+                resultDiv.innerHTML = `<p class="error">请输入视频ID</p>`;
+                return;
+            }
+            
+            try {
+                const response = await fetch(`${API_BASE}/tasks/convert`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        video_id: parseInt(videoId),
+                        output_format: 'mp4',
+                        resolution: '720p'
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    resultDiv.innerHTML = `
+                        <p class="success">任务创建成功！</p>
+                        <pre>${JSON.stringify(data, null, 2)}</pre>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<p class="error">创建失败: ${data.detail}</p>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<p class="error">请求失败: ${error.message}</p>`;
+            }
+        }
+    </script>
+</body>
+</html>
